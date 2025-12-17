@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Tree-sitter grammar for HelixQL (HelixDB Query Language)",
   "main": "bindings/node",
+  "types": "bindings/node",
   "repository": {
     "type": "git",
     "url": "https://github.com/your-username/tree-sitter-helixql"
@@ -16,18 +17,38 @@
     "graph",
     "vector"
   ],
+  "files": [
+    "grammar.js",
+    "binding.gyp",
+    "prebuilds/**",
+    "bindings/node/*",
+    "queries/*",
+    "src/**"
+  ],
   "author": "Your Name",
   "license": "MIT",
   "dependencies": {
-    "nan": "^2.17.0"
+    "node-addon-api": "^7.1.0",
+    "node-gyp-build": "^4.8.0"
+  },
+  "peerDependencies": {
+    "tree-sitter": "^0.21.0"
+  },
+  "peerDependenciesMeta": {
+    "tree_sitter": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "tree-sitter-cli": "^0.22.0"
+    "tree-sitter-cli": "^0.22.0",
+    "prebuildify": "^6.0.0"
   },
   "scripts": {
     "generate": "tree-sitter generate",
     "test": "tree-sitter test",
-    "build": "tree-sitter generate && tree-sitter build"
+    "build": "tree-sitter generate && tree-sitter build",
+    "install": "node-gyp-build",
+    "prebuildify": "prebuildify --napi --strip"
   },
   "tree-sitter": [
     {

@@ -3,14 +3,6 @@
 
 /**
  * Tree-sitter grammar for HelixQL - the query language for HelixDB
- * 
- * HelixQL is a strongly typed, compiled query language for graph and vector operations.
- * This grammar supports:
- * - Schema definitions (Nodes, Edges, Vectors)
- * - Query definitions with parameters and return statements
- * - Graph traversals and operations
- * - Vector operations (search, embedding)
- * - Type annotations
  */
 
 module.exports = grammar({
@@ -24,14 +16,16 @@ module.exports = grammar({
   word: $ => $.identifier,
 
   rules: {
-    // Entry point - a source file contains multiple definitions
-    source_file: $ => repeat(choice(
+    // Entry point
+    source_file: $ => repeat($._definition),
+
+    _definition: $ => choice(
       $.query_definition,
       $.node_definition,
       $.edge_definition,
       $.vector_definition,
       $.schema_version_block,
-    )),
+    ),
 
     // Comments
     comment: $ => choice(
@@ -49,7 +43,6 @@ module.exports = grammar({
 
     // ========== SCHEMA DEFINITIONS ==========
     
-    // Node definition: N::TypeName { properties }
     node_definition: $ => seq(
       'N',
       '::',
@@ -59,7 +52,6 @@ module.exports = grammar({
       '}'
     ),
 
-    // Edge definition: E::TypeName { From: Type, To: Type, Properties: { ... } }
     edge_definition: $ => seq(
       'E',
       '::',
@@ -88,7 +80,6 @@ module.exports = grammar({
       '}'
     ),
 
-    // Vector definition: V::TypeName { properties }
     vector_definition: $ => seq(
       'V',
       '::',
@@ -98,26 +89,16 @@ module.exports = grammar({
       '}'
     ),
 
-    // Schema versioning: schema::1 { ... }
     schema_version_block: $ => seq(
       'schema',
       '::',
       field('version', $.integer),
       '{',
-      repeat(choice(
-        $.node_definition,
-        $.edge_definition,
-        $.vector_definition,
-      )),
+      repeat($._definition),
       '}'
     ),
 
-    // Property list for schema definitions
-    property_list: $ => seq(
-      $.property,
-      repeat(seq(',', $.property)),
-      optional(','),
-    ),
+    property_list: $ => commaSep1($.property),
 
     property: $ => seq(
       optional('INDEX'),
@@ -129,15 +110,11 @@ module.exports = grammar({
 
     default_value: $ => seq(
       'DEFAULT',
-      choice(
-        'NOW',
-        $.expression,
-      ),
+      choice('NOW', $._expression),
     ),
 
     // ========== QUERY DEFINITIONS ==========
 
-    // Query definition: QUERY Name(params) => body RETURN result
     query_definition: $ => seq(
       'QUERY',
       field('name', $.identifier),
@@ -148,11 +125,7 @@ module.exports = grammar({
       field('body', $.query_body),
     ),
 
-    parameter_list: $ => seq(
-      $.parameter,
-      repeat(seq(',', $.parameter)),
-      optional(','),
-    ),
+    parameter_list: $ => commaSep1($.parameter),
 
     parameter: $ => seq(
       field('name', $.identifier),
@@ -167,174 +140,166 @@ module.exports = grammar({
 
     statement: $ => choice(
       $.assignment_statement,
-      $.expression_statement,
     ),
 
     assignment_statement: $ => seq(
       field('variable', $.identifier),
       '<-',
-      field('value', $.expression),
+      field('value', $._expression),
     ),
-
-    expression_statement: $ => $.expression,
 
     return_statement: $ => seq(
       'RETURN',
-      $.expression,
+      $._expression,
     ),
 
     // ========== EXPRESSIONS ==========
 
-    expression: $ => choice(
-      $.primary_expression,
-      $.method_chain,
+    _expression: $ => choice(
       $.binary_expression,
       $.unary_expression,
-      $.conditional_expression,
+      $._primary_expression,
     ),
 
-    primary_expression: $ => choice(
+    _primary_expression: $ => choice(
       $.identifier,
       $.literal,
-      $.function_call,
-      $.type_operation,
+      $.call_expression,
+      $.type_expression,
+      $.member_expression,
       $.object_literal,
       $.array_literal,
-      $.property_access,
       $.parenthesized_expression,
+      $.underscore_expression,
     ),
 
-    parenthesized_expression: $ => seq('(', $.expression, ')'),
+    parenthesized_expression: $ => seq('(', $._expression, ')'),
 
-    // Method chaining: expr::Method(args)::Method2(args)
-    method_chain: $ => prec.left(2, seq(
-      $.expression,
-      repeat1($.method_call),
-    )),
-
-    method_call: $ => seq(
-      '::',
-      choice(
-        // Method with arguments
-        seq($.identifier, '(', optional($.argument_list), ')'),
-        // Method without arguments (like property access)
-        $.identifier,
-        // Special underscore for current context
-        seq('_', optional($.property_chain)),
-        // WHERE clause
-        seq('WHERE', '(', $.expression, ')'),
-      ),
-    ),
-
-    property_chain: $ => repeat1(seq('::', '{', $.identifier, '}')),
-
-    // Type operations: N<Type>, AddN<Type>, SearchV<Type>, etc.
-    type_operation: $ => seq(
-      $.operation_name,
+    // N<Type>(args) or AddN<Type>({...})
+    type_expression: $ => seq(
+      field('operator', $.type_operator),
       '<',
-      $.type_reference,
+      field('type', $.identifier),
       '>',
-      optional(seq('(', optional($.argument_list), ')')),
+      optional(field('arguments', $.arguments)),
     ),
 
-    operation_name: $ => choice(
-      'N',
-      'E',
-      'V',
-      'AddN',
-      'AddE',
-      'AddV',
+    type_operator: $ => choice(
+      'N', 'E', 'V',
+      'AddN', 'AddE', 'AddV',
       'SearchV',
-      'Out',
-      'In',
-      'Both',
+      'Out', 'In', 'Both',
     ),
 
-    // Function calls: FunctionName(args)
-    function_call: $ => seq(
-      field('name', $.identifier),
-      '(',
-      optional($.argument_list),
-      ')',
+    // Function call: Embed(query), Count(), etc.
+    call_expression: $ => seq(
+      field('function', $.identifier),
+      field('arguments', $.arguments),
     ),
 
-    argument_list: $ => seq(
-      $.argument,
-      repeat(seq(',', $.argument)),
-      optional(','),
-    ),
+    arguments: $ => seq('(', optional(commaSep1($._argument)), ')'),
 
-    argument: $ => choice(
-      $.expression,
+    _argument: $ => choice(
+      $._expression,
       $.named_argument,
     ),
 
     named_argument: $ => seq(
-      $.identifier,
+      field('name', $.identifier),
       ':',
-      $.expression,
+      field('value', $._expression),
     ),
 
-    // Binary expressions
-    binary_expression: $ => choice(
-      prec.left(1, seq($.expression, choice('||', 'OR'), $.expression)),
-      prec.left(2, seq($.expression, choice('&&', 'AND'), $.expression)),
-      prec.left(3, seq($.expression, choice('==', '!=', 'EQ', 'NEQ'), $.expression)),
-      prec.left(4, seq($.expression, choice('<', '<=', '>', '>=', 'LT', 'LTE', 'GT', 'GTE'), $.expression)),
-      prec.left(5, seq($.expression, choice('+', '-'), $.expression)),
-      prec.left(6, seq($.expression, choice('*', '/', '%'), $.expression)),
-    ),
-
-    // Unary expressions
-    unary_expression: $ => prec.right(7, seq(
-      choice('!', '-', 'NOT'),
-      $.expression,
+    // Method chaining: expr::Method<Type>(args)::Method2()
+    member_expression: $ => prec.left(1, seq(
+      field('object', $._primary_expression),
+      repeat1($.member_access),
     )),
 
-    // Conditional expression: IF condition THEN expr ELSE expr
-    conditional_expression: $ => seq(
-      'IF',
-      $.expression,
-      'THEN',
-      $.expression,
-      optional(seq('ELSE', $.expression)),
+    member_access: $ => seq(
+      '::',
+      choice(
+        $.method_invocation,
+        $.where_clause,
+        $.property_access,
+      ),
     ),
+
+    method_invocation: $ => prec.right(seq(
+      field('method', $.identifier),
+      optional(seq('<', field('type_arg', $.identifier), '>')),
+      optional(field('arguments', $.arguments)),
+    )),
+
+    where_clause: $ => seq(
+      'WHERE',
+      '(',
+      field('condition', $._expression),
+      ')',
+    ),
+
+    // _::{field}::{field2}::GTE(value)
+    underscore_expression: $ => prec.left(seq(
+      '_',
+      repeat1($.property_access),
+      optional(seq('::', $.method_invocation)),
+    )),
+
+    property_access: $ => seq(
+      '::',
+      '{',
+      field('property', $.identifier),
+      '}',
+    ),
+
+    // Binary expressions with precedence
+    binary_expression: $ => choice(
+      prec.left(1, seq($._expression, 'OR', $._expression)),
+      prec.left(1, seq($._expression, '||', $._expression)),
+      prec.left(2, seq($._expression, 'AND', $._expression)),
+      prec.left(2, seq($._expression, '&&', $._expression)),
+      prec.left(3, seq($._expression, '==', $._expression)),
+      prec.left(3, seq($._expression, '!=', $._expression)),
+      prec.left(3, seq($._expression, 'EQ', $._expression)),
+      prec.left(3, seq($._expression, 'NEQ', $._expression)),
+      prec.left(4, seq($._expression, '<', $._expression)),
+      prec.left(4, seq($._expression, '<=', $._expression)),
+      prec.left(4, seq($._expression, '>', $._expression)),
+      prec.left(4, seq($._expression, '>=', $._expression)),
+      prec.left(4, seq($._expression, 'LT', $._expression)),
+      prec.left(4, seq($._expression, 'LTE', $._expression)),
+      prec.left(4, seq($._expression, 'GT', $._expression)),
+      prec.left(4, seq($._expression, 'GTE', $._expression)),
+      prec.left(5, seq($._expression, '+', $._expression)),
+      prec.left(5, seq($._expression, '-', $._expression)),
+      prec.left(6, seq($._expression, '*', $._expression)),
+      prec.left(6, seq($._expression, '/', $._expression)),
+      prec.left(6, seq($._expression, '%', $._expression)),
+    ),
+
+    unary_expression: $ => prec.right(7, seq(
+      choice('!', '-', 'NOT'),
+      $._expression,
+    )),
 
     // Object literal: { key: value, ... }
     object_literal: $ => seq(
       '{',
-      optional(seq(
-        $.object_property,
-        repeat(seq(',', $.object_property)),
-        optional(','),
-      )),
+      optional(commaSep1($.object_property)),
       '}'
     ),
 
     object_property: $ => seq(
       field('key', $.identifier),
       ':',
-      field('value', $.expression),
+      field('value', $._expression),
     ),
 
     // Array literal: [elem, ...]
     array_literal: $ => seq(
       '[',
-      optional(seq(
-        $.expression,
-        repeat(seq(',', $.expression)),
-        optional(','),
-      )),
+      optional(commaSep1($._expression)),
       ']'
-    ),
-
-    // Property access: _::{property_name}
-    property_access: $ => seq(
-      '_',
-      '::',
-      '{',
-      $.identifier,
-      '}',
     ),
 
     // ========== TYPES ==========
@@ -342,26 +307,15 @@ module.exports = grammar({
     type: $ => choice(
       $.primitive_type,
       $.array_type,
-      $.type_reference,
+      $.identifier,
     ),
 
     primitive_type: $ => choice(
-      'String',
-      'I32',
-      'I64',
-      'U32',
-      'U64',
-      'F32',
-      'F64',
-      'Boolean',
-      'Date',
-      'ID',
-      'Vector',
+      'String', 'I32', 'I64', 'U32', 'U64',
+      'F32', 'F64', 'Boolean', 'Date', 'ID', 'Vector',
     ),
 
     array_type: $ => seq('[', $.type, ']'),
-
-    type_reference: $ => $.identifier,
 
     // ========== LITERALS ==========
 
@@ -373,43 +327,26 @@ module.exports = grammar({
     ),
 
     string: $ => choice(
-      seq('"', optional($.string_content), '"'),
-      seq("'", optional($.string_content_single), "'"),
+      seq('"', optional(alias(/[^"\\]*/, $.string_content)), '"'),
+      seq("'", optional(alias(/[^'\\]*/, $.string_content)), "'"),
     ),
 
-    string_content: $ => repeat1(choice(
-      /[^"\\]+/,
-      $.escape_sequence,
-    )),
-
-    string_content_single: $ => repeat1(choice(
-      /[^'\\]+/,
-      $.escape_sequence,
-    )),
-
-    escape_sequence: $ => token.immediate(seq(
-      '\\',
-      choice(
-        /[\\'"nrt0]/,
-        /x[0-9a-fA-F]{2}/,
-        /u\{[0-9a-fA-F]+\}/,
-      )
-    )),
-
     number: $ => choice(
-      $.integer,
       $.float,
+      $.integer,
     ),
 
     integer: $ => /\d+/,
-
     float: $ => /\d+\.\d+/,
 
     boolean: $ => choice('true', 'false'),
-
     null: $ => 'null',
 
-    // Identifier
     identifier: $ => /[a-zA-Z_][a-zA-Z0-9_]*/,
   }
 });
+
+// Helper function for comma-separated lists
+function commaSep1(rule) {
+  return seq(rule, repeat(seq(',', rule)), optional(','));
+}

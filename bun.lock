@@ -1,0 +1,20 @@
+{
+  "lockfileVersion": 1,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "tree-sitter-helixql",
+      "dependencies": {
+        "nan": "^2.17.0",
+      },
+      "devDependencies": {
+        "tree-sitter-cli": "^0.22.0",
+      },
+    },
+  },
+  "packages": {
+    "nan": ["nan@2.24.0", "", {}, "sha512-Vpf9qnVW1RaDkoNKFUvfxqAbtI8ncb8OJlqZ9wwpXzWPEsvsB1nvdUi6oYrHIkQ1Y/tMDnr1h4nczS0VB9Xykg=="],
+
+    "tree-sitter-cli": ["tree-sitter-cli@0.22.6", "", { "bin": { "tree-sitter": "cli.js" } }, "sha512-s7mYOJXi8sIFkt/nLJSqlYZP96VmKTc3BAwIX0rrrlRxWjWuCwixFqwzxWZBQz4R8Hx01iP7z3cT3ih58BUmZQ=="],
+  }
+}
