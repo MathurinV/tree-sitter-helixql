@@ -1,0 +1,293 @@
+================================================================================
+Node Definition
+================================================================================
+
+N::User {
+    name: String,
+    age: U32,
+    email: String
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (node_definition
+    name: (identifier)
+    (property_list
+      (property
+        name: (identifier)
+        type: (type (primitive_type)))
+      (property
+        name: (identifier)
+        type: (type (primitive_type)))
+      (property
+        name: (identifier)
+        type: (type (primitive_type))))))
+
+================================================================================
+Node Definition with INDEX and DEFAULT
+================================================================================
+
+N::User {
+    INDEX name: String,
+    age: U32,
+    created_at: Date DEFAULT NOW
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (node_definition
+    name: (identifier)
+    (property_list
+      (property
+        name: (identifier)
+        type: (type (primitive_type)))
+      (property
+        name: (identifier)
+        type: (type (primitive_type)))
+      (property
+        name: (identifier)
+        type: (type (primitive_type))
+        (default_value)))))
+
+================================================================================
+Edge Definition
+================================================================================
+
+E::Follows {
+    From: User,
+    To: User,
+    Properties: {
+        since: Date DEFAULT NOW
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (edge_definition
+    name: (identifier)
+    (edge_body
+      (identifier)
+      (identifier)
+      (properties_block
+        (property_list
+          (property
+            name: (identifier)
+            type: (type (primitive_type))
+            (default_value)))))))
+
+================================================================================
+Simple Query
+================================================================================
+
+QUERY getUser(user_id: ID) =>
+    user <- N<User>(user_id)
+    RETURN user
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (query_definition
+    name: (identifier)
+    (parameter_list
+      (parameter
+        name: (identifier)
+        type: (type (primitive_type))))
+    body: (query_body
+      (statement
+        (assignment_statement
+          variable: (identifier)
+          value: (expression
+            (primary_expression
+              (type_operation
+                (operation_name)
+                (type_reference)
+                (argument_list
+                  (argument
+                    (expression
+                      (primary_expression
+                        (identifier))))))))))
+      (return_statement
+        (expression
+          (primary_expression
+            (identifier)))))))
+
+================================================================================
+Query with Object Literal
+================================================================================
+
+QUERY createUser(name: String, age: U32) =>
+    user <- AddN<User>({name: name, age: age})
+    RETURN user
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (query_definition
+    name: (identifier)
+    (parameter_list
+      (parameter
+        name: (identifier)
+        type: (type (primitive_type)))
+      (parameter
+        name: (identifier)
+        type: (type (primitive_type))))
+    body: (query_body
+      (statement
+        (assignment_statement
+          variable: (identifier)
+          value: (expression
+            (primary_expression
+              (type_operation
+                (operation_name)
+                (type_reference)
+                (argument_list
+                  (argument
+                    (expression
+                      (primary_expression
+                        (object_literal
+                          (object_property
+                            key: (identifier)
+                            value: (expression
+                              (primary_expression
+                                (identifier))))
+                          (object_property
+                            key: (identifier)
+                            value: (expression
+                              (primary_expression
+                                (identifier)))))))))))))))
+      (return_statement
+        (expression
+          (primary_expression
+            (identifier)))))))
+
+================================================================================
+Query with Method Chain
+================================================================================
+
+QUERY getUserFriends(user_id: ID) =>
+    friends <- N<User>(user_id)::Out<Follows>::N<User>
+    RETURN friends
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (query_definition
+    name: (identifier)
+    (parameter_list
+      (parameter
+        name: (identifier)
+        type: (type (primitive_type))))
+    body: (query_body
+      (statement
+        (assignment_statement
+          variable: (identifier)
+          value: (expression
+            (method_chain
+              (expression
+                (method_chain
+                  (expression
+                    (primary_expression
+                      (type_operation
+                        (operation_name)
+                        (type_reference)
+                        (argument_list
+                          (argument
+                            (expression
+                              (primary_expression
+                                (identifier))))))))
+                  (method_call
+                    (identifier))))
+              (method_call
+                (identifier))))))
+      (return_statement
+        (expression
+          (primary_expression
+            (identifier)))))))
+
+================================================================================
+Vector Search Query
+================================================================================
+
+QUERY searchDocuments(query: String, limit: I64) =>
+    documents <- SearchV<Document>(Embed(query), limit)
+    RETURN documents
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (query_definition
+    name: (identifier)
+    (parameter_list
+      (parameter
+        name: (identifier)
+        type: (type (primitive_type)))
+      (parameter
+        name: (identifier)
+        type: (type (primitive_type))))
+    body: (query_body
+      (statement
+        (assignment_statement
+          variable: (identifier)
+          value: (expression
+            (primary_expression
+              (type_operation
+                (operation_name)
+                (type_reference)
+                (argument_list
+                  (argument
+                    (expression
+                      (primary_expression
+                        (function_call
+                          name: (identifier)
+                          (argument_list
+                            (argument
+                              (expression
+                                (primary_expression
+                                  (identifier)))))))))
+                  (argument
+                    (expression
+                      (primary_expression
+                        (identifier))))))))))
+      (return_statement
+        (expression
+          (primary_expression
+            (identifier)))))))
+
+================================================================================
+Comments
+================================================================================
+
+// This is a line comment
+N::User {
+    name: String
+}
+
+/* This is a
+   block comment */
+QUERY test() =>
+    RETURN true
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment
+    (line_comment))
+  (node_definition
+    name: (identifier)
+    (property_list
+      (property
+        name: (identifier)
+        type: (type (primitive_type)))))
+  (comment
+    (block_comment))
+  (query_definition
+    name: (identifier)
+    body: (query_body
+      (return_statement
+        (expression
+          (primary_expression
+            (literal
+              (boolean))))))))
